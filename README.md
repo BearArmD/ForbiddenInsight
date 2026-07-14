@@ -6,6 +6,20 @@
 
 ---
 
+## ⚠️ Required Setup — Do This First
+
+SEC EDGAR **requires** every user to identify themselves in requests (their fair-use policy — no key, just a name and email). The tool will not fetch filings until you set yours.
+
+Open `ForbiddenInsight.py` and edit this line near the top:
+
+```python
+SEC_IDENTITY = "Your Name your.email@example.com"
+```
+
+This identifies **you** to the SEC, not to anyone else. A settings dialog to replace this manual edit is planned for the next release.
+
+---
+
 ## What It Does
 
 ForbiddenInsight pulls three free, no-API-key data sources **in parallel** for any US public company:
