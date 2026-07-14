@@ -37,7 +37,7 @@ else:
     APP_DIR = os.path.dirname(os.path.abspath(__file__))
 
 # ─── HARDCODED IDENTITY ───────────────────────────────────────────────────────
-SEC_IDENTITY = "The OCC forbiddencheese.devco@gmail.com"
+SEC_IDENTITY = "{Your Name your.email@example.com}"
 
 # ─── ASSET PATHS ──────────────────────────────────────────────────────────────
 LOGO_PATH      = os.path.join(APP_DIR, "ForbidLogo2.png")
