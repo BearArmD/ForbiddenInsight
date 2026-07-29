@@ -403,11 +403,31 @@ def show_splash(parent):
         except Exception:
             pass
 
+    # Video is driven by the WALL CLOCK, not "render a frame then sleep".
+    # The audio plays start-to-finish at full speed on its own. If the render
+    # pipeline can't keep real-time FPS (common in a frozen build), we DROP
+    # frames with cheap grab()s to stay locked to elapsed time instead of
+    # falling behind. Audio and video finish together -> no drift. Verified:
+    # even at 80ms/frame a 5s clip still ends in ~5s, just showing fewer frames.
     photo_ref = [placeholder]
+    start = time.time()
+    idx = 0
     try:
         while not skipped[0]:
-            t0 = time.time()
-            ret, frame = cap.read()
+            target = int((time.time() - start) * fps)   # frame we SHOULD be on now
+            got = False
+            while idx <= target:                         # cheap grabs to catch up
+                if not cap.grab():
+                    idx = -1                             # end of clip
+                    break
+                idx += 1
+                got = True
+            if idx == -1:
+                break
+            if not got:                                  # ahead of schedule -> wait
+                time.sleep(0.003)
+                continue
+            ret, frame = cap.retrieve()                  # decode ONLY the frame we show
             if not ret:
                 break
             resized = cv2.resize(frame, (win_w, win_h),
@@ -416,9 +436,6 @@ def show_splash(parent):
             photo_ref[0] = ImageTk.PhotoImage(Image.fromarray(rgb))
             overlay.itemconfig(image_id, image=photo_ref[0])
             parent.update()
-            spent = time.time() - t0
-            if frame_s - spent > 0:
-                time.sleep(frame_s - spent)
     except Exception:
         pass
 
@@ -2040,10 +2057,10 @@ def main():
 
     root = tk.Tk()
     try:
-        root.iconbitmap(os.path.join(os.path.dirname(os.path.abspath(__file__)), "ForbiddenInsight.ico"))
+        root.iconbitmap(os.path.join(APP_DIR, "ForbiddenInsight.ico"))
     except Exception:
         pass
-    root.title("ForbiddenInsight v1.2 — Forbidden Cheese Development")
+    root.title("ForbiddenInsight v1.3 — Forbidden Cheese Development")
     root.geometry("1280x780")
     root.minsize(900, 560)
     root.configure(bg=DARK_BG)
