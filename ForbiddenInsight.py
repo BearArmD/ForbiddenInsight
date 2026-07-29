@@ -2043,7 +2043,7 @@ def main():
         root.iconbitmap(os.path.join(os.path.dirname(os.path.abspath(__file__)), "ForbiddenInsight.ico"))
     except Exception:
         pass
-    root.title("ForbiddenInsight v1.2 — Forbidden Cheese Development")
+    root.title("ForbiddenInsight v1.3 — Forbidden Cheese Development")
     root.geometry("1280x780")
     root.minsize(900, 560)
     root.configure(bg=DARK_BG)
