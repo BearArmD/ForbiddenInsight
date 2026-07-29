@@ -19,7 +19,8 @@ Run:
 """
 
 import tkinter as tk
-from tkinter import filedialog, ttk
+from tkinter import filedialog, ttk, messagebox
+import configparser
 import os
 import sys
 import re
@@ -36,8 +37,131 @@ if getattr(sys, "frozen", False):
 else:
     APP_DIR = os.path.dirname(os.path.abspath(__file__))
 
-# ─── HARDCODED IDENTITY ───────────────────────────────────────────────────────
-SEC_IDENTITY = "The OCC forbiddencheese.devco@gmail.com"
+# ─── SEC IDENTITY (config-backed; populated at runtime) ───────────────────────
+# SEC EDGAR refuses any request without a real "Name email@domain.com" User-Agent.
+# Entered once via the first-run dialog, stored in CONFIG_FILE, reused forever.
+SEC_IDENTITY = ""
+CONFIG_FILE  = os.path.join(APP_DIR, "config")
+_EMAIL_RE    = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def load_identity():
+    """Return (name, email) from the config file, or ("", "") if unset."""
+    cfg = configparser.ConfigParser()
+    if os.path.exists(CONFIG_FILE):
+        try:
+            cfg.read(CONFIG_FILE, encoding="utf-8")
+        except Exception:
+            return ("", "")
+    if cfg.has_section("identity"):
+        return (cfg.get("identity", "name",  fallback="").strip(),
+                cfg.get("identity", "email", fallback="").strip())
+    return ("", "")
+
+
+def save_identity(name, email):
+    """Merge identity into the config file WITHOUT clobbering other sections."""
+    cfg = configparser.ConfigParser()
+    if os.path.exists(CONFIG_FILE):
+        try:
+            cfg.read(CONFIG_FILE, encoding="utf-8")
+        except Exception:
+            pass
+    if not cfg.has_section("identity"):
+        cfg.add_section("identity")
+    cfg.set("identity", "name",  name.strip())
+    cfg.set("identity", "email", email.strip())
+    with open(CONFIG_FILE, "w", encoding="utf-8") as f:
+        cfg.write(f)
+
+
+def identity_is_valid(name, email):
+    return bool(name.strip()) and bool(_EMAIL_RE.match(email.strip()))
+
+
+def edgar_identity_string():
+    """Exact User-Agent SEC / edgartools want: 'Name email@domain.com'."""
+    name, email = load_identity()
+    return f"{name} {email}".strip()
+
+
+def prompt_identity(existing=None, force=False):
+    """
+    Modal SEC-identity dialog on its own Tk root (called wizard-style, before
+    the main window exists). Returns True if a valid identity was saved.
+      force=True  -> first-run gate; cannot be dismissed without valid input.
+      force=False -> Settings mode; Cancel allowed.
+    """
+    name0, email0 = existing if existing else load_identity()
+    saved = {"ok": False}
+
+    win = tk.Tk()
+    win.title("ForbiddenInsight — SEC Identity")
+    win.configure(bg=DARK_BG)
+    win.geometry("520x300")
+    win.resizable(False, False)
+    try:
+        win.iconbitmap(os.path.join(APP_DIR, "ForbiddenInsight.ico"))
+    except Exception:
+        pass
+
+    tk.Label(win, text="SEC EDGAR requires a contact identity",
+             font=("Segoe UI", 13, "bold"), fg=LINK_FG, bg=DARK_BG).pack(pady=(18, 2))
+    tk.Label(win,
+             text="The SEC won't return filings without a name + email in the\n"
+                  "request header. It's stored locally and sent only to SEC EDGAR.\n"
+                  "Enter it once — ForbiddenInsight remembers it.",
+             font=("Segoe UI", 9), fg="#aaaaaa", bg=DARK_BG,
+             justify="center").pack(pady=(0, 12))
+
+    frm = tk.Frame(win, bg=DARK_BG, padx=40)
+    frm.pack(fill="x")
+
+    tk.Label(frm, text="Name", font=("Segoe UI", 9, "bold"),
+             fg=ACCENT, bg=DARK_BG, anchor="w").pack(fill="x")
+    name_var = tk.StringVar(value=name0)
+    tk.Entry(frm, textvariable=name_var, font=("Segoe UI", 10),
+             bg=TEXT_BG, fg=TEXT_FG, insertbackground=LINK_FG,
+             relief="flat", bd=4).pack(fill="x", ipady=3, pady=(0, 8))
+
+    tk.Label(frm, text="Email", font=("Segoe UI", 9, "bold"),
+             fg=ACCENT, bg=DARK_BG, anchor="w").pack(fill="x")
+    email_var = tk.StringVar(value=email0)
+    tk.Entry(frm, textvariable=email_var, font=("Segoe UI", 10),
+             bg=TEXT_BG, fg=TEXT_FG, insertbackground=LINK_FG,
+             relief="flat", bd=4).pack(fill="x", ipady=3)
+
+    def on_save():
+        n, e = name_var.get().strip(), email_var.get().strip()
+        if not identity_is_valid(n, e):
+            messagebox.showerror("Check your details",
+                "Enter a name and a valid email (you@example.com).", parent=win)
+            return
+        save_identity(n, e)
+        saved["ok"] = True
+        win.destroy()
+
+    def on_cancel():
+        if force:
+            messagebox.showwarning("Required",
+                "ForbiddenInsight can't query SEC EDGAR without this.", parent=win)
+            return
+        win.destroy()
+
+    btns = tk.Frame(win, bg=DARK_BG)
+    btns.pack(pady=16)
+    tk.Button(btns, text="  Save  ", command=on_save, bg=ACCENT, fg="white",
+              font=("Segoe UI", 10, "bold"), relief="flat", cursor="hand2",
+              padx=10, pady=4).pack(side="left", padx=6)
+    if not force:
+        tk.Button(btns, text="Cancel", command=on_cancel, bg=PANEL_BG, fg="#999",
+                  font=("Segoe UI", 9), relief="flat", cursor="hand2",
+                  padx=10, pady=4).pack(side="left", padx=6)
+
+    if force:
+        win.protocol("WM_DELETE_WINDOW", on_cancel)   # block the [X] on first run
+    win.mainloop()
+    return saved["ok"]
 
 # ─── ASSET PATHS ──────────────────────────────────────────────────────────────
 LOGO_PATH      = os.path.join(APP_DIR, "ForbidLogo2.png")
@@ -230,7 +354,6 @@ def show_splash(parent):
 
     overlay = tk.Canvas(parent, bg="black", highlightthickness=0)
     overlay.place(x=0, y=0, relwidth=1, relheight=1)
-
     placeholder = ImageTk.PhotoImage(Image.new("RGB", (win_w, win_h), (0, 0, 0)))
     image_id = overlay.create_image(0, 0, anchor="nw", image=placeholder)
     parent.update()
@@ -241,53 +364,46 @@ def show_splash(parent):
     overlay.bind("<Button-1>", skip)
     parent.bind("<KeyPress>", skip)
 
-    # ── Pre-buffer: decode the first ~10 frames before audio starts. ─────────
-    # cv2 + PIL have a cold-start cost on the first few frames; pre-warming
-    # the pipeline keeps the video from lagging behind the audio. Bumped
-    # from 8 to 10 frames in v1.2 to absorb the ~250ms residual audio-ahead lag.
-    prebuffer = []
-    for _ in range(10):
-        ret, frame = cap.read()
-        if not ret:
-            break
-        resized = cv2.resize(frame, (win_w, win_h),
-                             interpolation=cv2.INTER_LINEAR)
-        rgb = cv2.cvtColor(resized, cv2.COLOR_BGR2RGB)
-        prebuffer.append(ImageTk.PhotoImage(Image.fromarray(rgb)))
+    # ── Warm BOTH cold engines up front, then start them TOGETHER. ───────────
+    # The old path delayed audio ~583ms (10-frame silent prebuffer + a 0.25s
+    # sleep) to hide two cold-starts: winsound waking the audio device, and the
+    # first cv2 read initializing the codec. That delay *was* the visible lag.
+    # New path: pre-init the pygame mixer (same engine BGM uses), fire an
+    # inaudible tick to wake the DAC, and pre-decode frame 0 to heat the codec.
+    # Then start sound + video in lockstep — no dead air, no drift.
+    splash_snd = None
+    try:
+        import pygame
+        pygame.mixer.pre_init(44100, -16, 2, 512)   # small buffer = low latency
+        pygame.mixer.init()
+        splash_snd = pygame.mixer.Sound(SPLASH_AUDIO)
+        _wake = pygame.mixer.Sound(buffer=b"\x00" * 4096)
+        _wake.set_volume(0.0)
+        pygame.mixer.Channel(1).play(_wake)         # ch 0 is BGM later; use ch 1
+    except Exception:
+        splash_snd = None                           # fall back to winsound below
+
+    # Video decoder warm-up: pay the codec init on frame 0, then rewind.
+    try:
+        cap.read()
+        cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+    except Exception:
+        pass
+
+    # ── Start audio + video together — both engines are warm now. ────────────
+    if splash_snd is not None:
+        try:
+            pygame.mixer.Channel(1).play(splash_snd)
+        except Exception:
+            pass
+    else:
+        try:
+            winsound.PlaySound(SPLASH_AUDIO,
+                               winsound.SND_ASYNC | winsound.SND_FILENAME)
+        except Exception:
+            pass
 
     photo_ref = [placeholder]
-
-    # ── Display the pre-buffered frames SILENTLY first (no audio yet). ────────
-    # This gives the video pipeline ~250-300ms of head-start time to settle
-    # into steady-state per-frame timing before the (constant-rate) audio
-    # joins in. Without this, audio races ahead of the slow first frames.
-    try:
-        for photo in prebuffer:
-            if skipped[0]:
-                break
-            t0 = time.time()
-            photo_ref[0] = photo
-            overlay.itemconfig(image_id, image=photo)
-            parent.update()
-            spent = time.time() - t0
-            if frame_s - spent > 0:
-                time.sleep(frame_s - spent)
-    except Exception:
-        pass
-
-    # Explicit pause — bumped from 100ms → 250ms in v1.2 to absorb the
-    # residual audio-ahead lag user reported. Combined with the 10-frame
-    # silent prebuffer (~333ms at 30fps), total headstart is ~583ms.
-    time.sleep(0.25)
-
-    # NOW start audio — video is rendering smoothly, audio joins mid-flow.
-    try:
-        winsound.PlaySound(SPLASH_AUDIO,
-                           winsound.SND_ASYNC | winsound.SND_FILENAME)
-    except Exception:
-        pass
-
-    # Then continue reading and displaying the rest of the video
     try:
         while not skipped[0]:
             t0 = time.time()
@@ -306,16 +422,22 @@ def show_splash(parent):
     except Exception:
         pass
 
-    try:
-        winsound.PlaySound(None, winsound.SND_PURGE)
-    except Exception:
-        pass
+    # Stop splash audio (whichever path played it).
+    if splash_snd is not None:
+        try:
+            pygame.mixer.Channel(1).stop()
+        except Exception:
+            pass
+    else:
+        try:
+            winsound.PlaySound(None, winsound.SND_PURGE)
+        except Exception:
+            pass
 
     cap.release()
     parent.unbind("<KeyPress>")
     overlay.destroy()
     parent.update()
-
 
 # ─── SEC FETCHERS ─────────────────────────────────────────────────────────────
 
@@ -1905,6 +2027,16 @@ def load_logo(path, height):
 def main():
     global root, company_var, status_var, btn_fetch
     global filings_list, news_list, wiki_list, header_text, detail_text, notebook
+    global SEC_IDENTITY
+
+    # ── First-run SEC-identity gate (before any window or any fetch) ─────────
+    # EDGAR rejects requests without a real name+email User-Agent, so the tool
+    # is inert until this exists. Runs on its own Tk root, wizard-style.
+    if not identity_is_valid(*load_identity()):
+        if not prompt_identity(force=True):
+            sys.exit(0)
+    SEC_IDENTITY = edgar_identity_string()
+    os.environ["EDGAR_IDENTITY"] = SEC_IDENTITY
 
     root = tk.Tk()
     try:
@@ -1986,6 +2118,21 @@ def main():
                        ).pack(side="left", padx=2)
 
     mkbtn(frm_save, "💾  Save TXT", save_dossier, w=12).pack(side="left", padx=(6, 0))
+
+    # ── SEC identity settings (edit the name/email sent to EDGAR) ────────────
+    def open_identity_settings():
+        global SEC_IDENTITY
+        if prompt_identity(existing=load_identity(), force=False):
+            SEC_IDENTITY = edgar_identity_string()
+            os.environ["EDGAR_IDENTITY"] = SEC_IDENTITY
+            try:
+                from edgar import set_identity
+                set_identity(SEC_IDENTITY)
+            except Exception:
+                pass
+            set_status("SEC identity updated — new lookups will use it.")
+
+    mkbtn(frm_top, "⚙  Identity", open_identity_settings, w=11).pack(side="left", padx=(8, 0))
 
     # ── BGM volume control (right side of toolbar, before logo) ──
     # Slider goes 0.0 → 0.40. At 0.0 it's effectively muted; 0.40 caps

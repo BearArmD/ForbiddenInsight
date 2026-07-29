@@ -4,5 +4,5 @@ dist/
 Output/
 __pycache__/
 *.spec
-config
+config.ini
 .first_run_done
