@@ -10,13 +10,13 @@
 
 SEC EDGAR **requires** every user to identify themselves in requests (their fair-use policy — no key, just a name and email). The tool will not fetch filings until you set yours.
 
-Open `ForbiddenInsight.py` and edit this line near the top:
+**You don't edit any files.** The first time you launch ForbiddenInsight, a setup dialog asks for your name and email:
 
-```python
-SEC_IDENTITY = "Your Name your.email@example.com"
-```
+- Enter your name and a valid email, then click **Save**.
+- It's stored locally and reused on every launch — you'll never be asked again.
+- Your details are sent **only** to SEC EDGAR, to identify you under their fair-use policy. Nothing else leaves your machine.
 
-This identifies **you** to the SEC, not to anyone else. A settings dialog to replace this manual edit is planned for the next release.
+Need to change it later? Click the **⚙ Identity** button in the toolbar.
 
 ---
 
@@ -70,13 +70,7 @@ pip install -r requirements.txt
 
 ### SEC identity (required)
 
-SEC EDGAR requires a User-Agent identifying who is making requests (fair-use policy). Edit the `SEC_IDENTITY` line near the top of `ForbiddenInsight.py`:
-
-```python
-SEC_IDENTITY = "Your Name your.email@example.com"
-```
-
-A configurable settings dialog is planned for a future release.
+SEC EDGAR requires a name + email in the request header identifying who is making requests (fair-use policy). ForbiddenInsight prompts you for this on first launch and stores it locally — see [Required Setup](#️-required-setup--do-this-first) above. Change it anytime with the **⚙ Identity** button.
 
 ---
 
@@ -101,6 +95,7 @@ Recommended: use a virtual environment (`python -m venv .venv`) so the dependenc
 | Save what's on screen | Save mode: **Page** → 💾 Save TXT |
 | Save all headlines | Save mode: **Headlines** → 💾 Save TXT (fetches all previews, ~10-15s) |
 | Replay splash | Click the FC logo |
+| Change SEC identity | Click **⚙ Identity** in the toolbar |
 
 ---
 
