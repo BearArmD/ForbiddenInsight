@@ -114,7 +114,7 @@ Recommended: use a virtual environment (`python -m venv .venv`) so the dependenc
 
 **Developer:** Bear
 **Studio:** Forbidden Cheese Development
-**Portfolio:** [sites.google.com/view/forbidden-cheese](https://sites.google.com/view/forbidden-cheese)
+**Portfolio:** [beararmd.github.io](https://beararmd.github.io)
 
 ---
 
